@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Document Analyser — Extract, Summarize &amp; Ask Questions with AI</title>
+  <meta
+    name="description"
+    content="Upload PDF, DOCX, TXT, Markdown, CSV, or JSON documents or paste text to generate AI executive summaries, key insights, entity extraction, full-text search, and grounded Q&amp;A."
+  />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://ai-doc-analyser-production.up.railway.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="AI Document Analyser — Extract, Summarize &amp; Ask Questions with AI" />
+  <meta
+    property="og:description"
+    content="Analyze PDFs, Word docs, and text with AI summaries, topic tagging, entity detection, and citation-grounded Q&amp;A."
+  />
+  <meta property="og:url" content="https://ai-doc-analyser-production.up.railway.app/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="AI Document Analyser" />
+  <meta
+    name="twitter:description"
+    content="Extract, summarize, search, and ask questions on documents using AI."
+  />
+  <!-- GOOGLE_SITE_VERIFICATION -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "AI Document Analyser",
+      "url": "https://ai-doc-analyser-production.up.railway.app/",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "Web",
+      "description": "Full-stack AI Document Analyser for PDF, DOCX, TXT, Markdown, CSV, and JSON extraction, summarization, search, and grounded Q&A."
+    }
+  </script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">AI</div>
+        <div>
+          <h1>AI Document Analyser</h1>
+          <p class="subtitle">Extract, summarize, search &amp; ask questions — stored in MySQL Workbench</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="provider-control">
+          <label for="providerSelect">AI Engine</label>
+          <select id="providerSelect">
+            <option value="auto">Auto (Best Available)</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="offline">Offline NLP</option>
+          </select>
+        </div>
+
+        <button id="mysqlStatusBadge" class="status-pill status-checking" type="button" title="Click for MySQL Workbench details">
+          <span class="dot"></span>
+          <span id="mysqlStatusText">Checking MySQL...</span>
+        </button>
+
+        <button id="openWorkbenchBtn" class="btn btn-ghost" type="button">MySQL Queries</button>
+      </div>
+    </header>
+
+    <div id="dbAlert" class="alert-banner hidden" role="alert">
+      <div>
+        <strong>MySQL connection needed:</strong>
+        <span id="dbAlertMessage">Update MYSQL_PASSWORD in .env to match your local MySQL Server, then click Retry Init.</span>
+      </div>
+      <div class="alert-actions">
+        <button id="retryDbInitBtn" class="btn btn-primary btn-sm" type="button">Retry Init</button>
+        <button id="alertWorkbenchBtn" class="btn btn-ghost btn-sm" type="button">Workbench Guide</button>
+      </div>
+    </div>
+
+    <section class="stats-grid" aria-label="Database statistics">
+      <div class="stat-card">
+        <span class="stat-label">Documents in MySQL</span>
+        <strong id="statDocs" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Total Words Indexed</span>
+        <strong id="statWords" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">AI Analyses Stored</span>
+        <strong id="statAnalyses" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Q&amp;A History Rows</span>
+        <strong id="statQa" class="stat-value">0</strong>
+      </div>
+    </section>
+
+    <main class="workspace-grid">
+      <aside class="sidebar">
+        <section class="card upload-card">
+          <div class="card-header">
+            <h2>Analyze New Document</h2>
+            <div class="segmented-tabs" role="tablist">
+              <button class="seg-btn active" data-upload-tab="file" type="button">Upload File</button>
+              <button class="seg-btn" data-upload-tab="text" type="button">Paste Text</button>
+            </div>
+          </div>
+
+          <form id="fileUploadForm" class="upload-panel">
+            <input id="customTitleInput" type="text" placeholder="Optional custom document title..." maxlength="255" />
+            <label id="dropZone" class="drop-zone" for="fileInput">
+              <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,.log" hidden />
+              <div class="drop-zone-content">
+                <span class="drop-icon">&#128196;</span>
+                <strong id="selectedFileName">Drop a document here or click to browse</strong>
+                <small>Supports PDF, DOCX, TXT, MD, CSV, JSON, LOG (max 20 MB)</small>
+              </div>
+            </label>
+            <button id="analyzeFileBtn" class="btn btn-primary full-width" type="submit">
+              Upload &amp; Analyze
+            </button>
+          </form>
+
+          <form id="textUploadForm" class="upload-panel hidden">
+            <input id="pasteTitleInput" type="text" placeholder="Document title (e.g. Q4 Architecture Notes)" maxlength="255" required />
+            <textarea id="pasteTextInput" rows="6" placeholder="Paste any report, article, contract, or meeting transcript here..." required></textarea>
+            <button id="analyzeTextBtn" class="btn btn-primary full-width" type="submit">
+              Analyze Text &amp; Save to MySQL
+            </button>
+          </form>
+
+          <p id="uploadFeedback" class="feedback-line hidden"></p>
+        </section>
+
+        <section class="card history-card">
+          <div class="card-header">
+            <h2>MySQL History</h2>
+            <button id="refreshListBtn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+          </div>
+
+          <div class="search-row">
+            <input id="searchInput" type="search" placeholder="Full-text search documents..." />
+            <select id="typeFilterSelect" aria-label="Filter by file type">
+              <option value="all">All Types</option>
+              <option value="pdf">PDF</option>
+              <option value="docx">DOCX</option>
+              <option value="txt">TXT</option>
+              <option value="md">MD</option>
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+              <option value="log">LOG</option>
+            </select>
+          </div>
+
+          <div id="documentList" class="document-list">
+            <div class="empty-state">No documents yet. Upload or paste one above to get started.</div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="detail-pane card">
+        <div id="emptyDetailState" class="empty-detail">
+          <div class="empty-detail-box">
+            <h3>Select or Upload a Document</h3>
+            <p>
+              Uploaded documents, AI summaries, extracted entities, and Q&amp;A conversations are persisted in
+              your MySQL database (<code>ai_doc_analyser</code>) so you can inspect them both here and in
+              <strong>MySQL Workbench</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div id="documentDetailView" class="hidden">
+          <div class="detail-header">
+            <div>
+              <div class="detail-title-row">
+                <h2 id="detailTitle">Document Title</h2>
+                <span id="detailSentiment" class="badge badge-neutral">neutral</span>
+              </div>
+              <div id="detailMeta" class="meta-chips"></div>
+            </div>
+            <div class="detail-actions">
+              <button id="reanalyzeBtn" class="btn btn-ghost btn-sm" type="button">Re-analyze</button>
+              <button id="deleteDocBtn" class="btn btn-danger btn-sm" type="button">Delete</button>
+            </div>
+          </div>
+
+          <p id="detailFeedback" class="feedback-line hidden"></p>
+
+          <div class="detail-tabs" role="tablist">
+            <button class="tab-btn active" data-detail-tab="summary" type="button">Summary &amp; Insights</button>
+            <button class="tab-btn" data-detail-tab="qa" type="button">Document Q&amp;A</button>
+            <button class="tab-btn" data-detail-tab="text" type="button">Extracted Text</button>
+          </div>
+
+          <div id="tabSummary" class="tab-panel">
+            <div class="analysis-banner">
+              <span id="analysisModelBadge" class="provider-chip">offline • extractive-nlp-v1</span>
+              <span id="analysisTimestamp" class="muted-text"></span>
+            </div>
+
+            <div class="section-block">
+              <h3>Executive Summary</h3>
+              <p id="summaryText" class="summary-paragraph"></p>
+            </div>
+
+            <div class="two-col-blocks">
+              <div class="section-block">
+                <h3>Key Insights</h3>
+                <ul id="insightsList" class="insights-list"></ul>
+              </div>
+              <div class="section-block">
+                <h3>Topics &amp; Entities</h3>
+                <div id="topicsContainer" class="tag-cloud"></div>
+                <div id="entitiesContainer" class="entities-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabQa" class="tab-panel hidden">
+            <div id="qaHistoryList" class="qa-thread"></div>
+            <form id="qaForm" class="qa-form">
+              <input id="qaInput" type="text" placeholder="Ask a question grounded in this document..." maxlength="2000" required />
+              <button id="askQaBtn" class="btn btn-primary" type="submit">Ask AI</button>
+            </form>
+          </div>
+
+          <div id="tabText" class="tab-panel hidden">
+            <div class="text-toolbar">
+              <span id="textStatsLabel" class="muted-text"></span>
+              <button id="copyTextBtn" class="btn btn-ghost btn-sm" type="button">Copy Text</button>
+            </div>
+            <pre id="extractedTextPreview" class="text-preview"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="workbenchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="workbenchModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="workbenchModalTitle">MySQL Workbench Integration</h2>
+        <button id="closeWorkbenchBtn" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Schema script: <code>database/schema.sql</code> • Database: <code id="modalDbName">ai_doc_analyser</code>
+        </p>
+        <p class="muted-text">
+          Open MySQL Workbench, connect to your local MySQL Server, and run any of the queries below to inspect
+          stored documents, JSON analysis fields, full-text search results, and Q&amp;A logs.
+        </p>
+        <pre id="workbenchSqlSnippet" class="sql-block">USE ai_doc_analyser;
+
+-- 1. Overview of all analyzed documents (built-in view)
+SELECT * FROM v_document_overview ORDER BY created_at DESC;
+
+-- 2. Full-text search inside MySQL Workbench
+SELECT id, title, filename, word_count
+FROM documents
+WHERE MATCH(title, filename, extracted_text)
+      AGAINST('your search keywords' IN NATURAL LANGUAGE MODE);
+
+-- 3. Inspect JSON insights and topics
+SELECT d.title, a.provider, a.sentiment, a.topics, a.key_insights
+FROM document_analyses a
+JOIN documents d ON d.id = a.document_id
+ORDER BY a.created_at DESC;
+
+-- 4. Review Q&amp;A history with confidence scores
+SELECT d.title, q.question, q.answer, q.confidence, q.created_at
+FROM document_qa_history q
+JOIN documents d ON d.id = q.document_id
+ORDER BY q.created_at DESC;</pre>
+        <div class="modal-footer">
+          <button id="copySqlBtn" class="btn btn-primary btn-sm" type="button">Copy SQL Queries</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
